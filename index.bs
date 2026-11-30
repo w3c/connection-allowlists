@@ -348,27 +348,16 @@ checks work in these scenarios:
 
 <div algorithm>
 To <dfn abstract-op local-lt="matches">match a URL to a Connection Allowlist</dfn> given a [=/URL=]
-(|url|), a [=connection allowlist=] (|connection allowlist|), and an optional [=boolean=]
-(|hostOnly|, default `false`), execute the following steps, which return [=success=] or
-[=failure=].
+(|url|) and a [=connection allowlist=] (|connection allowlist|), execute the following steps,
+which return [=success=] or [=failure=].
 
 1.  If |url| [=is local=], return [=success=].
 
 2.  [=list/iterate|For each=] |pattern| in |connection allowlist|'s
     [=Connection Allowlist/allowlist=]:
 
-    1.  Let |patternToMatch| be |pattern|.
-
-    2.  If |hostOnly| is `true`:
-
-        1.  Let |input| be a new {{URLPatternInit}} dictionary whose {{URLPatternInit/hostname}} is
-            set to |pattern|'s <a spec=URLPATTERN for="URL pattern">hostname component</a>.
-
-        2.  Set |patternToMatch| to the result of [=URL pattern/create|creating a URL pattern=]
-            given |input|, `null` as the base URL, and an empty [=map=] as the options.
-
-    3.  If [=URL pattern/match|URL pattern matching=] given |patternToMatch| and |url| does not
-        return `null`, return [=success=].
+    1.  If [=URL pattern/match|URL pattern matching=] given |pattern| and |url| does not return
+        `null`, return [=success=].
 
 3.  Return [=failure=].
 
@@ -381,9 +370,7 @@ takes a [=/URL=] or [=/host=] (|urlOrHost|), an [=environment=] (|environment|),
 
 1.  Let |url| be |urlOrHost|.
 
-2.  Let |hostOnly| be `false`.
-
-3.  If |urlOrHost| is a [=/host=]:
+2.  If |urlOrHost| is a [=/host=]:
 
     1.  Set |url| to the result of [=URL parser|parsing=] the concatenation of
         `"https://"` and the result of [=host serializer|serializing=] |urlOrHost|.
@@ -397,20 +384,41 @@ takes a [=/URL=] or [=/host=] (|urlOrHost|), an [=environment=] (|environment|),
 
         2.  Return [=allowed=].
 
-    3.  Set |hostOnly| to `true`.
+3.  [=list/iterate|For each=] |connection allowlist| in |connection allowlists|:
 
-4.  [=list/iterate|For each=] |connection allowlist| in |connection allowlists|:
+    1.  If |urlOrHost| is a [=/URL=] and |url| [=matches=] |connection allowlist|, [=continue=].
 
-    1.  If [$match a URL to a Connection Allowlist$] given |url|, |connection allowlist|, and
-        |hostOnly| returns [=success=], [=continue=].
+    2.  If |urlOrHost| is a [=/host=]:
 
-    2.  [$report|Report a violation$] given |url|, |environment|, and
+        1.  Let |matched| be `false`.
+
+        2.  [=list/iterate|For each=] |pattern| in |connection allowlist|'s
+            [=Connection Allowlist/allowlist=]:
+
+            1.  Let |input| be a new {{URLPatternInit}} dictionary whose
+                {{URLPatternInit/hostname}} is set to |pattern|'s
+                <a spec=URLPATTERN for="URL pattern">hostname component</a>.
+
+            2.  Let |host-only pattern| be the result of
+                [=URL pattern/create|creating a URL pattern=] given |input|, `null` as the base URL,
+                and an empty [=map=] as the options.
+
+            3.  If [=URL pattern/match|URL pattern matching=] given |host-only pattern| and |url|
+                does not return `null`:
+
+                1.  Set |matched| to `true`.
+
+                2.  [=iteration/Break=].
+
+        3.  If |matched| is `true`, [=continue=].
+
+    3.  [$report|Report a violation$] given |url|, |environment|, and
         |connection allowlist|.
 
-    3.  If |connection allowlist|'s [=Connection Allowlist/disposition=] is
+    4.  If |connection allowlist|'s [=Connection Allowlist/disposition=] is
         <a grammar for="Connection Allowlist/disposition">enforce</a>, return [=blocked=].
 
-5.  Return [=allowed=].
+4.  Return [=allowed=].
 
 Note: When |urlOrHost| is a [=/host=], we synthesize a URL and match against only the hostname
 component of each pattern, allowing a match if _any_ pattern in the allowlist could allow a
