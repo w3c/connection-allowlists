@@ -364,48 +364,65 @@ which return [=success=] or [=failure=].
 </div>
 
 <div algorithm>
-To <dfn abstract-op local-lt="match host">match a host to a Connection Allowlist</dfn> given a
-[=/host=] (|host|) and a [=connection allowlist=] (|connection allowlist|), execute the following
-steps, which return [=success=] or [=failure=].
+The <dfn abstract-op export>should |urlOrHost| be blocked by Connection Allowlists</dfn> algorithm
+takes a [=/URL=] or [=/host=] (|urlOrHost|), an [=environment=] (|environment|), and a [=list=] of
+[=connection allowlists=] (|connection allowlists|). It returns either [=allowed=] or [=blocked=]:
 
-1.  [=list/iterate|For each=] |pattern| in |connection allowlist|'s
-    [=Connection Allowlist/allowlist=]:
+1.  Let |url| be |urlOrHost|.
 
-    1.  Let |input| be a new {{URLPatternInit}} dictionary whose {{URLPatternInit/hostname}} is
-        set to |pattern|'s <a spec=URLPATTERN for="URL pattern">hostname component</a>.
+2.  If |urlOrHost| is a [=/host=]:
 
-    2.  Let |host-only pattern| be the result of [=URL pattern/create|creating a URL pattern=] given
-        |input|, `null` as the base URL, and an empty [=map=] as the options.
+    1.  Set |url| to the result of [=URL parser|parsing=] the concatenation of
+        `"https://"` and the result of [=host serializer|serializing=] |urlOrHost|.
 
-    3.  Let |synthetic url| be the result of [=URL parser|parsing=] the concatenation of
-        "https://" and |host| as a URL.
+    2.  If |url| is failure:
 
-    4.  If [=URL pattern/match|URL pattern matching=] given |host-only pattern| and |synthetic url| does not
-        return `null`, return [=success=].
+        1.  [=list/iterate|For each=] |connection allowlist| in |connection allowlists|:
 
-2.  Return [=failure=].
+            1.  If |connection allowlist|'s [=Connection Allowlist/disposition=] is
+                <a grammar for="Connection Allowlist/disposition">enforce</a>, return [=blocked=].
 
-Note: By creating a new pattern with only the hostname component and synthesizing a URL for |host|,
-we're able to return a match if _any_ pattern in the allowlist could allow a request to that host
-using any protocol, on any port, with any path, and so on.
-</div>
+        2.  Return [=allowed=].
 
-<div algorithm>
-The <dfn abstract-op export>should |url| be blocked by Connection Allowlists</dfn> algorithm takes a
-[=/URL=] (|url|), an [=environment=] (|environment|), and a [=list=] of [=connection allowlists=]
-(|connection allowlists|). It returns either [=allowed=] or [=blocked=]:
+3.  [=list/iterate|For each=] |connection allowlist| in |connection allowlists|:
 
-1.  [=list/iterate|For each=] |connection allowlist| in |connection allowlists|:
-    
-    1.  If |url| [=matches=] |connection allowlist|, [=continue=].
+    1.  If |urlOrHost| is a [=/URL=] and |url| [=matches=] |connection allowlist|, [=continue=].
 
-    2.  [$report|Report a violation$] given |url|, |environment|, and
+    2.  If |urlOrHost| is a [=/host=]:
+
+        1.  Let |matched| be `false`.
+
+        2.  [=list/iterate|For each=] |pattern| in |connection allowlist|'s
+            [=Connection Allowlist/allowlist=]:
+
+            1.  Let |input| be a new {{URLPatternInit}} dictionary whose
+                {{URLPatternInit/hostname}} is set to |pattern|'s
+                <a spec=URLPATTERN for="URL pattern">hostname component</a>.
+
+            2.  Let |host-only pattern| be the result of
+                [=URL pattern/create|creating a URL pattern=] given |input|, `null` as the base URL,
+                and an empty [=map=] as the options.
+
+            3.  If [=URL pattern/match|URL pattern matching=] given |host-only pattern| and |url|
+                does not return `null`:
+
+                1.  Set |matched| to `true`.
+
+                2.  [=iteration/Break=].
+
+        3.  If |matched| is `true`, [=continue=].
+
+    3.  [$report|Report a violation$] given |url|, |environment|, and
         |connection allowlist|.
 
-    3.  If |connection allowlist|'s [=Connection Allowlist/disposition=] is
+    4.  If |connection allowlist|'s [=Connection Allowlist/disposition=] is
         <a grammar for="Connection Allowlist/disposition">enforce</a>, return [=blocked=].
 
-3.  Return [=allowed=].
+4.  Return [=allowed=].
+
+Note: When |urlOrHost| is a [=/host=], we synthesize a URL and match against only the hostname
+component of each pattern, allowing a match if _any_ pattern in the allowlist could allow a
+request to that host using any protocol, on any port, with any path, and so on.
 
 </div>
 
@@ -446,26 +463,6 @@ takes a [=/request=] (|request|), and returns either [=allowed=] or [=blocked=]:
 3.  Return [=allowed=].
 
 </div>
-
-<div algorithm>
-The <dfn abstract-op export>should |host| be blocked by Connection Allowlists</dfn> algorithm takes
-a [=/host=] (|host|), an [=environment=] (|environment|), and a [=list=] of
-[=connection allowlists=] (|connection allowlists|). It returns either [=allowed=] or [=blocked=]:
-
-1.  [=list/iterate|For each=] |connection allowlist| in |connection allowlists|:
- 
-    1.  If |host| [$match host|host-matches$] |connection allowlist|, [=continue=].
-
-    2.  [$report|Report a violation$] given |host|, |environment|, and
-        |connection allowlist|.
-
-    3.  If |connection allowlist|'s [=Connection Allowlist/disposition=] is
-        <a grammar for="Connection Allowlist/disposition">enforce</a>, return [=blocked=].
-
-2.  Return [=allowed=].
-
-</div>
-
 
 <div algorithm>
 The <dfn abstract-op export>should WebRTC be blocked by Connection Allowlists</dfn> algorithm takes
@@ -876,7 +873,7 @@ connection=] to handle things like DNS prefetch, Web Transport, etc:
 
   1. <ins>If |environment| is not null:
      1. Let |allowlists| be |environment|'s [=policy container=]'s [=policy container/connection allowlists=].
-     2. If [$should host be blocked by Connection Allowlists$] returns [=blocked=] when executed upon <var ignore>origin</var>'s [=origin/host=], |environment|, and |allowlists|, then return [=failure=].</ins>
+     2. If [$should urlOrHost be blocked by Connection Allowlists$] returns [=blocked=] when executed upon <var ignore>origin</var>'s [=origin/host=], |environment|, and |allowlists|, then return [=failure=].</ins>
 
 </div>
 
@@ -888,7 +885,7 @@ connection=] to handle things like DNS prefetch, Web Transport, etc:
   <ol start=2>
     2.  <ins>If |environment| is not null:
         1. Let |allowlists| be |environment|'s [=policy container=]'s [=policy container/connection allowlists=].
-        2. If [$should url be blocked by Connection Allowlists$] returns [=blocked=] when executed upon <var ignore>url</var>, |environment|, and |allowlists|, then return [=failure=].</ins>
+        2. If [$should urlOrHost be blocked by Connection Allowlists$] returns [=blocked=] when executed upon <var ignore>url</var>, |environment|, and |allowlists|, then return [=failure=].</ins>
   </ol>
 </div>
 
@@ -1070,7 +1067,7 @@ The {{WindowClient/navigate()}} and {{Clients/openWindow(url)}} algorithms must 
 
 <div algorithm="monkey patching WindowClient navigate and openWindow">
   <ol start="4">
-    4. <ins>If [$should url be blocked by Connection Allowlists$] returns [=blocked=] when executed
+    4. <ins>If [$should urlOrHost be blocked by Connection Allowlists$] returns [=blocked=] when executed
         upon <var ignore>url</var>, [=this=]'s [=relevant settings object=], and [=this=]'s
         [=relevant settings object=]'s [=environment settings object/policy container=]'s [=policy container/connection allowlists=],
         then return a  [=promise=] rejected with a {{"SecurityError"}} {{DOMException}}.</ins>
