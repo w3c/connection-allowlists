@@ -861,7 +861,7 @@ that serve the same purpose:
     7.  If should request be blocked due to a bad port, should fetching request be blocked as mixed
         content, should request be blocked by Content Security Policy, <ins>[$should request be 
         blocked by Connection Allowlists$], </ins>or should request be blocked by Integrity Policy
-        Policy returns blocked, then set response to a network error.
+        returns blocked, then set response to a network error.
   </ol>
 </div>
 
